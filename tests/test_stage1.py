@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from jarvis.config_loader import load_config
+from jarvis.config_loader import Snippet, load_config
 from jarvis.stage1 import run_stage1
 from jarvis.stage1.masking import mask_protected
 
@@ -55,3 +55,23 @@ def test_contractions_not_masked_as_quotes():
     m = mask_protected(raw)
     assert list(m.spans.values()) == ["'exact literal'"]
     assert m.restore() == raw
+
+
+def test_project_scoped_snippets(tmp_path):
+    """Snippet only injects when cwd matches project_globs."""
+    cfg = load_config(tmp_path / "config")
+    cfg.snippets["project_only"] = Snippet(
+        name="project_only",
+        body="project style guide",
+        project_globs=["**/my-project/**"],
+    )
+
+    outside = tmp_path / "other"
+    outside.mkdir()
+    result = run_stage1("@project_only test", cfg=cfg, cwd=outside)
+    assert "project style guide" not in result.text
+
+    inside = tmp_path / "my-project" / "src"
+    inside.mkdir(parents=True)
+    result = run_stage1("@project_only test", cfg=cfg, cwd=inside)
+    assert "project style guide" in result.text
