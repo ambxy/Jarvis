@@ -67,6 +67,8 @@ def compile_prompt(
     t0 = time.perf_counter()
     config = cfg or load_config()
     profile = config.validate_profile(profile)
+    if store is None:
+        store = MetricsStore()
     text = raw.strip()
 
     if raw_mode:

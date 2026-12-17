@@ -61,6 +61,17 @@ def _load_toml(path: Path) -> dict[str, Any]:
         return tomllib.load(f)
 
 
+def _coerce_globs(value: Any) -> list[str]:
+    """Normalize project_globs from TOML: string -> [string], list -> list[str]."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value] if value else []
+    if isinstance(value, list):
+        return [str(item) for item in value]
+    return [str(value)]
+
+
 def load_config(config_dir: Path | None = None) -> JarvisConfig:
     root = config_dir or default_config_dir()
     cfg = JarvisConfig(config_dir=root)
@@ -93,7 +104,7 @@ def load_config(config_dir: Path | None = None) -> JarvisConfig:
                 name=name,
                 body=body,
                 description=str(data.get("description", "")),
-                project_globs=list(data.get("project_globs") or []),
+                project_globs=_coerce_globs(data.get("project_globs")),
             )
 
     return cfg

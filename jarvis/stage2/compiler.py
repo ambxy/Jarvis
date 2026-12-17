@@ -77,9 +77,12 @@ def run_stage2(
         if store is not None:
             cached_json = store.get_stage2_cache(key)
             if cached_json is not None:
-                ir = CompiledIR.model_validate_json(cached_json)
-                _CACHE.put(key, ir)
-                return Stage2Result(ir=ir, cache_hit=True, provider=backend.name)
+                try:
+                    ir = CompiledIR.model_validate_json(cached_json)
+                    _CACHE.put(key, ir)
+                    return Stage2Result(ir=ir, cache_hit=True, provider=backend.name)
+                except Exception:
+                    pass  # Corrupt or invalid JSON - treat as miss
 
     ir = backend.compile(stage1_text)
     if use_cache:

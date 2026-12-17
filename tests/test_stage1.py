@@ -66,12 +66,53 @@ def test_project_scoped_snippets(tmp_path):
         project_globs=["**/my-project/**"],
     )
 
+    # Test 1: outside any project directory
     outside = tmp_path / "other"
     outside.mkdir()
     result = run_stage1("@project_only test", cfg=cfg, cwd=outside)
     assert "project style guide" not in result.text
 
-    inside = tmp_path / "my-project" / "src"
-    inside.mkdir(parents=True)
+    # Test 2: cwd is a subdirectory of my-project (common case)
+    my_project_src = tmp_path / "my-project" / "src"
+    my_project_src.mkdir(parents=True)
+    result = run_stage1("@project_only test", cfg=cfg, cwd=my_project_src)
+    assert "project style guide" in result.text
+
+    # Test 3: cwd is the my-project directory itself (root match)
+    my_project_root = tmp_path / "my-project"
+    result = run_stage1("@project_only test", cfg=cfg, cwd=my_project_root)
+    assert "project style guide" in result.text
+
+
+def test_project_globs_string_coercion(tmp_path):
+    """project_globs string value in TOML is a single glob, not list of chars."""
+    from jarvis.config_loader import _load_toml
+
+    # Write a TOML with project_globs as string (user mistake)
+    cfg_dir = tmp_path / "config"
+    snip_dir = cfg_dir / "snippets"
+    snip_dir.mkdir(parents=True)
+    (snip_dir / "project_only.toml").write_text(
+        'name = "project_only"\n'
+        'body = "project style guide"\n'
+        'project_globs = "**/my-project/**"\n',
+        encoding="utf-8",
+    )
+
+    cfg = load_config(cfg_dir)
+    snippet = cfg.snippets["project_only"]
+    # String should be treated as single glob, not exploded to chars
+    assert snippet.project_globs == ["**/my-project/**"], (
+        f"String should become single-element list, got {snippet.project_globs}"
+    )
+
+    # And matching behaviour: outside shouldn't inject, inside should
+    outside = tmp_path / "other"
+    outside.mkdir()
+    result = run_stage1("@project_only test", cfg=cfg, cwd=outside)
+    assert "project style guide" not in result.text
+
+    inside = tmp_path / "my-project"
+    inside.mkdir()
     result = run_stage1("@project_only test", cfg=cfg, cwd=inside)
     assert "project style guide" in result.text

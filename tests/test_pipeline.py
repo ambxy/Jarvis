@@ -49,6 +49,42 @@ def test_invalid_profile_raises():
         compile_prompt("test", profile="invalid-profile", cfg=CONFIG)
 
 
+def test_cache_hit_when_store_auto_created(tmp_path):
+    """compile_prompt auto-creates store; same prompt twice should hit SQLite cache on 2nd call."""
+    import jarvis.store as store_mod
+    from jarvis.stage2.compiler import _CACHE
+
+    # Patch default db path for this test's isolation
+    orig_default = store_mod.default_db_path
+
+    def fake_default():
+        return tmp_path / "jarvis.db"
+
+    store_mod.default_db_path = fake_default  # type: ignore[method-assign]
+    store_mod.MetricsStore.default_db_path = fake_default  # type: ignore[attr-defined]
+
+    _CACHE._data.clear()
+    try:
+        result1 = compile_prompt(
+            "fix auth token refresh in api client, don't break tests",
+            profile="cli-agent",
+            force_ai=True,
+            cfg=CONFIG,
+        )
+        _CACHE._data.clear()
+        result2 = compile_prompt(
+            "fix auth token refresh in api client, don't break tests",
+            profile="cli-agent",
+            force_ai=True,
+            cfg=CONFIG,
+        )
+        # On 2nd call, stage2 should have been a cache hit
+        assert result2.stage2 is not None, "stage2 should be populated from cache"
+        assert result2.stage2.cache_hit is True, "2nd call should hit SQLite cache"
+    finally:
+        store_mod.default_db_path = orig_default  # type: ignore[method-assign]
+
+
 def test_local_only_provider_selection():
     p = get_provider()
     assert isinstance(p, OllamaProvider)

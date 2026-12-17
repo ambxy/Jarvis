@@ -115,7 +115,12 @@ class MetricsStore:
                 "SELECT json FROM stage2_cache WHERE key = ?",
                 (key,),
             ).fetchone()
-            return None if row is None else str(row["json"])
+            if row is None:
+                return None
+            val = row["json"]
+            if val is None or val == "":
+                return None
+            return str(val)
 
     def set_stage2_cache(self, key: str, json_payload: str) -> None:
         with self._connect() as conn:

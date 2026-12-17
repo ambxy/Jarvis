@@ -51,8 +51,18 @@ def _matches_project(snippet: Snippet, cwd: Path) -> bool:
     if not snippet.project_globs:
         return True
     cwd_str = cwd.resolve().as_posix()
+    # Ensure trailing slash for patterns like **/my-project/** to match the
+    # directory when cwd is the project root (e.g. /home/user/my-project)
+    cwd_for_fnmatch = cwd_str if cwd_str.endswith("/") else cwd_str + "/"
     for pat in snippet.project_globs:
-        if fnmatch.fnmatch(cwd_str, pat) or (cwd / pat).exists():
+        # fnmatch '**/my-project/**' needs trailing slash to match dir at root
+        if fnmatch.fnmatch(cwd_for_fnmatch, pat):
+            return True
+        # Also try the cwd without trailing slash (for patterns without **)
+        if fnmatch.fnmatch(cwd_str, pat):
+            return True
+        # Check if cwd itself matches the glob pattern (e.g. literal dir name)
+        if (cwd / pat).exists():
             return True
     return False
 
