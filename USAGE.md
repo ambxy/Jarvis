@@ -1,4 +1,4 @@
-# JARVIS Phase 1 — Usage
+# JARVIS Phase 1-2 — Usage
 
 Daemon-less CLI prompt compiler. Stage 1 is deterministic and local. Stage 2 runs locally via **Ollama** (initial candidate: `gemma4:e4b`), with fail-open guardrails to Stage 1 and no automatic cloud fallback.
 
@@ -53,7 +53,30 @@ jv --no-ai "fix the flaky test in auth" | clip
 
 # Inspect Stage 1, IR JSON, and final output
 jv --show-stages --no-ai "usual style for the api client please"
+
+# OpenAI-compatible local proxy (compiles prompts, returns compiled result)
+python -m jarvis.proxy
+# Server listens on http://127.0.0.1:8765 by default
+# POST /v1/chat/completions with {"messages": [...], "model": "cli-agent"}
 ```
+
+### OpenAI-Compatible Proxy
+
+Start the proxy server:
+
+```bash
+python -m jarvis.proxy
+```
+
+Then send requests:
+
+```bash
+curl -X POST http://127.0.0.1:8765/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "cli-agent", "messages": [{"role": "user", "content": "fix the auth bug"}]}'
+```
+
+The proxy compiles each user message through the Stage 1 pipeline and returns the compiled prompt in an OpenAI-compatible `chat.completion` response. The `model` field selects the JARVIS profile (cli-agent, claude-xml, openai-md, raw).
 
 Token counts and latency print on **stderr**; compiled prompt prints on **stdout**.
 
