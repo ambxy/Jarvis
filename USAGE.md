@@ -80,6 +80,16 @@ curl -X POST http://127.0.0.1:8765/v1/chat/completions \
 
 The proxy compiles each user message through the Stage 1 pipeline and returns the compiled prompt in an OpenAI-compatible `chat.completion` response. The `model` field selects the JARVIS profile (cli-agent, claude-xml, openai-md, raw).
 
+### Dictionary review (Phase 3)
+
+Review glossary suggestions mined from compile logs:
+
+```bash
+jv --dict-review
+```
+
+This runs a full compile pass plus prints ranked glossary suggestions (shorthand → expansion pairs seen repeatedly in `raw → stage1` logs) on stderr. Nothing is written to `config/glossary.toml` — suggestions are read-only and require human approval before being added manually.
+
 Token counts and latency print on **stderr**; compiled prompt prints on **stdout**.
 
 ## Layout

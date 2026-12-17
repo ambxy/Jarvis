@@ -131,3 +131,27 @@ class MetricsStore:
                 """,
                 (key, json_payload, time.time()),
             )
+
+    def fetch_compiles(self, limit: int = 50) -> list[dict[str, Any]]:
+        """Return recent compile rows, newest first."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, ts, raw, stage1, final, profile, provider, mode,
+                       tokens_in, tokens_out, latency_ms, stage2_ran,
+                       cache_hit, guardrail_ok, guardrail_reasons, user_action
+                FROM compiles
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def set_user_action(self, log_id: int, action: str) -> None:
+        """Record a user action (accepted/rejected) on a compile log entry."""
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE compiles SET user_action = ? WHERE id = ?",
+                (action, log_id),
+            )

@@ -117,6 +117,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=8765,
         help="Port for --proxy (default: 8765)",
     )
+    p.add_argument(
+        "--dict-review",
+        action="store_true",
+        help="Show glossary suggestions from compile logs after compiling",
+    )
     p.add_argument("--no-log", action="store_true", help="Skip SQLite logging")
     p.add_argument("-v", "--version", action="version", version=f"jarvis {__version__}")
     return p
@@ -281,6 +286,18 @@ def main(argv: list[str] | None = None) -> None:
         sys.stdout.write(output)
         if not output.endswith("\n"):
             sys.stdout.write("\n")
+
+    if args.dict_review:
+        from jarvis.miner import mine_glossary_suggestions, format_suggestions
+
+        store = MetricsStore()
+        rows = store.fetch_compiles(limit=100)
+        if rows:
+            cfg = load_config()
+            suggestions = mine_glossary_suggestions(rows, cfg=cfg)
+            print(format_suggestions(suggestions), file=sys.stderr)
+        else:
+            print("No compile logs yet — run some compiles first.", file=sys.stderr)
 
     if args.speak:
         from jarvis.voice.tts import SpeechQueue
