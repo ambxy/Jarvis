@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from jarvis import __version__
+from jarvis.diff_preview import apply_preview_choice, format_compile_diff
 from jarvis.formatter import PROFILES
 from jarvis.pipeline import compile_prompt
 
@@ -78,6 +79,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--show-stages",
         action="store_true",
         help="Print Stage 1 / IR / guardrail info to stderr",
+    )
+    p.add_argument(
+        "--diff",
+        action="store_true",
+        help="Show raw vs compiled preview on stderr",
+    )
+    p.add_argument(
+        "--preview",
+        action="store_true",
+        help="Interactive accept / raw / stage1 choice after compile",
     )
     p.add_argument("--no-log", action="store_true", help="Skip SQLite logging")
     p.add_argument("-v", "--version", action="version", version=f"jarvis {__version__}")
@@ -151,8 +162,23 @@ def main(argv: list[str] | None = None) -> None:
             print(result.ir.model_dump_json(indent=2), file=sys.stderr)
         print("--- final ---", file=sys.stderr)
 
-    sys.stdout.write(result.final)
-    if not result.final.endswith("\n"):
+    output = result.final
+    if args.diff or args.preview:
+        print(format_compile_diff(raw=result.raw, final=result.final), file=sys.stderr)
+    if args.preview and sys.stdin.isatty():
+        try:
+            choice = input("[a]ccept / [r]aw / [s]tage1 > ")
+        except EOFError:
+            choice = "a"
+        output = apply_preview_choice(
+            choice,
+            raw=result.raw,
+            final=result.final,
+            stage1=result.stage1.text,
+        )
+
+    sys.stdout.write(output)
+    if not output.endswith("\n"):
         sys.stdout.write("\n")
 
     if args.speak:

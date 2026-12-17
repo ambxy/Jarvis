@@ -32,6 +32,12 @@ jv -t claude-xml --force-ai -m gemma4:e4b -f prompt.txt
 # Raw passthrough
 jv --raw "keep this exact phrasing"
 
+# Show raw vs compiled on stderr (stdout stays pipe-clean)
+jv --diff --no-ai "fix the flaky test in auth"
+
+# Interactive accept / raw bypass / stage1 fallback
+jv --preview "hey so the auth thing is broken, don't break tests"
+
 # Pipe into Windows clipboard
 jv --no-ai "fix the flaky test in auth" | clip
 
