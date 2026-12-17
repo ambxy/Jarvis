@@ -1,0 +1,57 @@
+from pathlib import Path
+
+from jarvis.config_loader import load_config
+from jarvis.stage1 import run_stage1
+from jarvis.stage1.masking import mask_protected
+
+CONFIG = load_config(Path(__file__).resolve().parent.parent / "config")
+
+
+def test_mask_code_and_path():
+    raw = 'fix `src/api/client.ts` and keep "secret-token" intact'
+    m = mask_protected(raw)
+    assert "`src/api/client.ts`" not in m.text or "⟦P" in m.text
+    assert "secret-token" not in m.text or '"secret-token"' not in m.text
+    restored = m.restore()
+    assert "`src/api/client.ts`" in restored
+    assert '"secret-token"' in restored
+
+
+def test_fluff_and_glossary_readme_example(tmp_path):
+    (tmp_path / "package.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "tsconfig.json").write_text("{}", encoding="utf-8")
+    raw = (
+        "hey so i think the auth thing is broken again, like when the token expires it "
+        "just 401s and doesn't refresh, can you look at it and fix it, probably in the "
+        "api client somewhere, make sure you don't break the existing tests, and also "
+        "use our usual style, thanks"
+    )
+    result = run_stage1(raw, cfg=CONFIG, cwd=tmp_path)
+    text = result.text.lower()
+    assert "hey so" not in text
+    assert "thanks" not in text
+    assert "src/auth/" in result.text
+    assert "src/src/auth" not in result.text
+    assert "src/api/client.ts" in result.text
+    assert "don't" in result.text
+    assert "doesn't" in result.text
+    assert "pnpm test" in result.text
+    assert "ts strict" in text
+
+
+def test_auto_snippets_not_injected_in_non_ts_project(tmp_path):
+    (tmp_path / "pyproject.toml").write_text("[project]\nname='demo'\n", encoding="utf-8")
+    raw = "fix db pool, don't break existing tests, use usual style"
+    result = run_stage1(raw, cfg=CONFIG, cwd=tmp_path)
+    assert "pnpm test" not in result.text
+    assert "TS strict" not in result.text
+
+    explicit = run_stage1("fix db pool @test_pnpm", cfg=CONFIG, cwd=tmp_path)
+    assert "pnpm test" in explicit.text
+
+
+def test_contractions_not_masked_as_quotes():
+    raw = "it doesn't refresh and don't break 'exact literal' paths"
+    m = mask_protected(raw)
+    assert list(m.spans.values()) == ["'exact literal'"]
+    assert m.restore() == raw

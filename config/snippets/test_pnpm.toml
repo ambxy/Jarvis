@@ -1,0 +1,7 @@
+name = "test_pnpm"
+description = "pnpm test verification"
+project_globs = []
+
+body = """
+Verify: `pnpm test` passes.
+"""

@@ -1,0 +1,51 @@
+# JARVIS Phase 1 — Usage
+
+Daemon-less CLI prompt compiler. Stage 1 is deterministic and local. Stage 2 runs locally via **Ollama** (initial candidate: `gemma4:e4b`), with fail-open guardrails to Stage 1 and no automatic cloud fallback.
+
+## Setup
+
+```bash
+cd /c/Users/Amber/Desktop/JARVIS
+.venv/Scripts/activate          # Git Bash on Windows
+# or in PowerShell:
+# .\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+```
+
+### Ollama (shared local model)
+
+1. Ensure Ollama is running (`ollama list` should show `gemma4:e4b`, or pull another model to benchmark).
+2. Default model is `gemma4:e4b`; override anytime via `JARVIS_OLLAMA_MODEL` or `-m / --model`.
+
+## Commands
+
+```bash
+# Stage 1 only (deterministic, no LLM)
+jv --no-ai "hey so the auth thing is broken, don't break tests"
+
+# Full compile (Stage 2 runs via Ollama when router decides)
+jv -t cli-agent "hey so the auth thing is broken again, when the token expires it 401s and doesn't refresh"
+
+# Force Stage 2 with explicit model & Claude XML profile
+jv -t claude-xml --force-ai -m gemma4:e4b -f prompt.txt
+
+# Raw passthrough
+jv --raw "keep this exact phrasing"
+
+# Pipe into Windows clipboard
+jv --no-ai "fix the flaky test in auth" | clip
+
+# Inspect Stage 1, IR JSON, and final output
+jv --show-stages --no-ai "usual style for the api client please"
+```
+
+Token counts and latency print on **stderr**; compiled prompt prints on **stdout**.
+
+## Layout
+
+```
+jarvis/           # Python package
+config/           # fluff.toml, glossary.toml, snippets/
+data/             # SQLite logs (created on first run)
+tests/
+```

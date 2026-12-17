@@ -1,0 +1,14 @@
+# Shorthand → expansion. Word-boundary matched, longest keys first.
+
+[entries]
+"auth thing" = "src/auth/"
+"auth" = "src/auth/"
+"api client" = "src/api/client.ts"
+"tsx" = "TypeScript strict"
+"ts" = "TypeScript"
+"rn" = "React Native"
+"pr" = "pull request"
+"ci" = "CI pipeline"
+"e2e" = "end-to-end tests"
+"lgtm" = "looks good to merge"
+"wip" = "work in progress"

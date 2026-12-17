@@ -1,0 +1,8 @@
+name = "style_ts"
+description = "Default TypeScript style constraints"
+# Optional: only inject when CWD matches (glob). Empty = always available via @style_ts
+project_globs = []
+
+body = """
+style: TS strict, no `any`, named exports, prettier defaults.
+"""

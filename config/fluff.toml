@@ -1,0 +1,86 @@
+# Ordered fluff-stripping rules. Conservative: only clear filler.
+# Patterns are case-insensitive. Applied after protected-span masking.
+
+[[rules]]
+pattern = '^(hey|hi|hello)\s+(so|there)?,?\s*'
+replacement = ''
+
+[[rules]]
+pattern = '^(so|um|uh|well)\s+,?\s*'
+replacement = ''
+
+[[rules]]
+pattern = '\bi think\b'
+replacement = ''
+
+[[rules]]
+pattern = '\bi was wondering if\b'
+replacement = ''
+
+[[rules]]
+pattern = '\bcan you (please )?(look at it and )?'
+replacement = ''
+
+[[rules]]
+pattern = '\bcould you (please )?'
+replacement = ''
+
+[[rules]]
+pattern = '\bwould you (please )?'
+replacement = ''
+
+[[rules]]
+pattern = '\bplease\b'
+replacement = ''
+
+[[rules]]
+pattern = '\bthanks!?\b'
+replacement = ''
+
+[[rules]]
+pattern = '\bthank you\b'
+replacement = ''
+
+[[rules]]
+pattern = '\blike\b'
+replacement = ''
+
+[[rules]]
+pattern = '\balso,?\b'
+replacement = ''
+
+[[rules]]
+pattern = '\bjust\b'
+replacement = ''
+
+[[rules]]
+pattern = '\breally\b'
+replacement = ''
+
+[[rules]]
+pattern = '\bbasically\b'
+replacement = ''
+
+[[rules]]
+pattern = '\bkind of\b'
+replacement = ''
+
+[[rules]]
+pattern = '\bsort of\b'
+replacement = ''
+
+[[rules]]
+pattern = '\ba bit\b'
+replacement = ''
+
+[[rules]]
+pattern = '\s{2,}'
+replacement = ' '
+
+[[rules]]
+pattern = '\s+,'
+replacement = ','
+
+[[rules]]
+pattern = '^,\s*'
+replacement = ''
