@@ -66,6 +66,7 @@ def compile_prompt(
 ) -> CompileResult:
     t0 = time.perf_counter()
     config = cfg or load_config()
+    profile = config.validate_profile(profile)
     text = raw.strip()
 
     if raw_mode:

@@ -45,6 +45,16 @@ class JarvisConfig:
     snippets: dict[str, Snippet] = field(default_factory=dict)
     config_dir: Path = field(default_factory=default_config_dir)
 
+    def validate_profile(self, profile: str) -> str:
+        from jarvis.formatter import PROFILES
+
+        normalized = profile.lower().replace("_", "-")
+        if normalized not in PROFILES:
+            raise ValueError(
+                f"Unknown profile '{profile}'. Choose from: {', '.join(PROFILES)}"
+            )
+        return normalized
+
 
 def _load_toml(path: Path) -> dict[str, Any]:
     with path.open("rb") as f:

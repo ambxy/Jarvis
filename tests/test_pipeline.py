@@ -44,6 +44,11 @@ def test_raw_passthrough(tmp_path):
     assert result.final.strip() == "leave me alone"
 
 
+def test_invalid_profile_raises():
+    with pytest.raises(ValueError):
+        compile_prompt("test", profile="invalid-profile", cfg=CONFIG)
+
+
 def test_local_only_provider_selection():
     p = get_provider()
     assert isinstance(p, OllamaProvider)
