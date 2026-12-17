@@ -8,8 +8,13 @@ from jarvis.ir import CompiledIR
 PROFILES = ("cli-agent", "claude-xml", "openai-md", "raw")
 
 
+def normalize_profile(profile: str) -> str:
+    """Canonical profile normalization — lowercase, underscores to hyphens."""
+    return profile.lower().replace("_", "-")
+
+
 def format_ir(ir: CompiledIR, profile: str = "cli-agent") -> str:
-    profile = profile.lower().replace("_", "-")
+    profile = normalize_profile(profile)
     if profile == "raw":
         return ir.as_plain()
     if profile == "claude-xml":
@@ -23,7 +28,7 @@ def format_ir(ir: CompiledIR, profile: str = "cli-agent") -> str:
 
 def format_stage1(text: str, profile: str = "cli-agent") -> str:
     """When Stage 2 is skipped, lightly wrap Stage 1 text for the target."""
-    profile = profile.lower().replace("_", "-")
+    profile = normalize_profile(profile)
     if profile == "claude-xml":
         return f"<task>\n{text}\n</task>"
     return text

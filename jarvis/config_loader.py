@@ -46,9 +46,9 @@ class JarvisConfig:
     config_dir: Path = field(default_factory=default_config_dir)
 
     def validate_profile(self, profile: str) -> str:
-        from jarvis.formatter import PROFILES
+        from jarvis.formatter import PROFILES, normalize_profile
 
-        normalized = profile.lower().replace("_", "-")
+        normalized = normalize_profile(profile)
         if normalized not in PROFILES:
             raise ValueError(
                 f"Unknown profile '{profile}'. Choose from: {', '.join(PROFILES)}"
