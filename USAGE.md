@@ -38,6 +38,12 @@ jv --diff --no-ai "fix the flaky test in auth"
 # Interactive accept / raw bypass / stage1 fallback
 jv --preview "hey so the auth thing is broken, don't break tests"
 
+# Warm daemon (Windows named pipe \\.\pipe\jarvis by default)
+jv --daemon
+# In another terminal:
+jv --use-daemon --no-ai "fix the flaky test in auth"
+# Or: set JARVIS_USE_DAEMON=1
+
 # Pipe into Windows clipboard
 jv --no-ai "fix the flaky test in auth" | clip
 

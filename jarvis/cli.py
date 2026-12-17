@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -90,6 +91,16 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Interactive accept / raw / stage1 choice after compile",
     )
+    p.add_argument(
+        "--daemon",
+        action="store_true",
+        help="Run the warm local daemon (named pipe / socket) and block",
+    )
+    p.add_argument(
+        "--use-daemon",
+        action="store_true",
+        help="Compile via the warm daemon when available",
+    )
     p.add_argument("--no-log", action="store_true", help="Skip SQLite logging")
     p.add_argument("-v", "--version", action="version", version=f"jarvis {__version__}")
     return p
@@ -99,6 +110,12 @@ def main(argv: list[str] | None = None) -> None:
     _reconfigure_utf8()
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if args.daemon:
+        from jarvis.daemon import run_daemon
+
+        run_daemon()
+        return
 
     # Check if user explicitly asked for interactive, or gave no input on an interactive terminal
     has_prompt = bool(args.prompt or args.file or (not sys.stdin.isatty()))
@@ -126,45 +143,87 @@ def main(argv: list[str] | None = None) -> None:
         print("jarvis: no input (pass text, --file, pipe stdin, or run with no args for interactive mode)", file=sys.stderr)
         sys.exit(2)
 
-    result = compile_prompt(
-        raw,
-        profile=args.profile,
-        provider_name=args.provider,
-        model=args.model,
-        force_ai=args.force_ai,
-        no_ai=args.no_ai,
-        raw_mode=args.raw,
-        log=not args.no_log,
-    )
+    use_daemon = args.use_daemon or os.environ.get("JARVIS_USE_DAEMON", "").strip() in {
+        "1",
+        "true",
+        "yes",
+    }
+    daemon_payload = None
+    if use_daemon:
+        from jarvis.daemon import DaemonClient
 
-    # Metrics on stderr so stdout stays pipe-clean
-    print(
-        f"jarvis: tokens {result.tokens_in} → {result.tokens_out} | "
-        f"{result.latency_ms:.0f}ms | mode={result.route.mode.value} | "
-        f"stage2={'yes' if result.stage2 else 'no'} "
-        f"({result.route.reason})",
-        file=sys.stderr,
-    )
-    if result.errors:
-        for err in result.errors:
-            print(f"jarvis: warning: {err}", file=sys.stderr)
-    if result.guardrails and not result.guardrails.ok:
+        try:
+            daemon_payload = DaemonClient().compile(
+                raw,
+                profile=args.profile,
+                provider_name=args.provider,
+                model=args.model,
+                force_ai=args.force_ai,
+                no_ai=args.no_ai,
+                raw_mode=args.raw,
+                log=not args.no_log,
+            )
+        except OSError as err:
+            print(f"jarvis: daemon unavailable ({err}); falling back to local compile", file=sys.stderr)
+            daemon_payload = None
+
+    if daemon_payload is not None:
+        output = str(daemon_payload["final"])
+        stage1_text = str(daemon_payload.get("stage1") or "")
+        raw_text = str(daemon_payload.get("raw") or raw)
         print(
-            f"jarvis: guardrails failed → Stage 1 fallback: "
-            f"{'; '.join(result.guardrails.reasons)}",
+            f"jarvis: tokens {daemon_payload.get('tokens_in', 0)} → "
+            f"{daemon_payload.get('tokens_out', 0)} | "
+            f"{float(daemon_payload.get('latency_ms') or 0):.0f}ms | "
+            f"mode={daemon_payload.get('mode', '?')} | "
+            f"stage2={'yes' if daemon_payload.get('stage2') else 'no'} "
+            f"({daemon_payload.get('reason', 'daemon')}) [daemon]",
             file=sys.stderr,
         )
-    if args.show_stages:
-        print("--- stage1 ---", file=sys.stderr)
-        print(result.stage1.text, file=sys.stderr)
-        if result.ir:
-            print("--- ir ---", file=sys.stderr)
-            print(result.ir.model_dump_json(indent=2), file=sys.stderr)
-        print("--- final ---", file=sys.stderr)
+        for err in daemon_payload.get("errors") or []:
+            print(f"jarvis: warning: {err}", file=sys.stderr)
+    else:
+        result = compile_prompt(
+            raw,
+            profile=args.profile,
+            provider_name=args.provider,
+            model=args.model,
+            force_ai=args.force_ai,
+            no_ai=args.no_ai,
+            raw_mode=args.raw,
+            log=not args.no_log,
+        )
+        output = result.final
+        stage1_text = result.stage1.text
+        raw_text = result.raw
 
-    output = result.final
+        # Metrics on stderr so stdout stays pipe-clean
+        print(
+            f"jarvis: tokens {result.tokens_in} → {result.tokens_out} | "
+            f"{result.latency_ms:.0f}ms | mode={result.route.mode.value} | "
+            f"stage2={'yes' if result.stage2 else 'no'} "
+            f"({result.route.reason})",
+            file=sys.stderr,
+        )
+        if result.errors:
+            for err in result.errors:
+                print(f"jarvis: warning: {err}", file=sys.stderr)
+        if result.guardrails and not result.guardrails.ok:
+            print(
+                f"jarvis: guardrails failed → Stage 1 fallback: "
+                f"{'; '.join(result.guardrails.reasons)}",
+                file=sys.stderr,
+            )
+        if args.show_stages:
+            print("--- stage1 ---", file=sys.stderr)
+            print(result.stage1.text, file=sys.stderr)
+            if result.ir:
+                print("--- ir ---", file=sys.stderr)
+                print(result.ir.model_dump_json(indent=2), file=sys.stderr)
+            print("--- final ---", file=sys.stderr)
+
     if args.diff or args.preview:
-        print(format_compile_diff(raw=result.raw, final=result.final), file=sys.stderr)
+        print(format_compile_diff(raw=raw_text, final=output), file=sys.stderr)
     if args.preview and sys.stdin.isatty():
         try:
             choice = input("[a]ccept / [r]aw / [s]tage1 > ")
@@ -172,9 +231,9 @@ def main(argv: list[str] | None = None) -> None:
             choice = "a"
         output = apply_preview_choice(
             choice,
-            raw=result.raw,
-            final=result.final,
-            stage1=result.stage1.text,
+            raw=raw_text,
+            final=output,
+            stage1=stage1_text,
         )
 
     sys.stdout.write(output)
@@ -185,7 +244,7 @@ def main(argv: list[str] | None = None) -> None:
         from jarvis.voice.tts import SpeechQueue
 
         tts = SpeechQueue(enabled=True)
-        tts.speak(result.final)
+        tts.speak(output)
         tts.wait(timeout=10.0)
         tts.close()
 
