@@ -44,6 +44,10 @@ jv --daemon
 jv --use-daemon --no-ai "fix the flaky test in auth"
 # Or: set JARVIS_USE_DAEMON=1
 
+# Clipboard compile (hotkey building block)
+jv --clipboard --no-ai
+# Optional AutoHotkey helper: scripts/jarvis-hotkey.ahk (Ctrl+Alt+J)
+
 # Pipe into Windows clipboard
 jv --no-ai "fix the flaky test in auth" | clip
 

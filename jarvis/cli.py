@@ -101,6 +101,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Compile via the warm daemon when available",
     )
+    p.add_argument(
+        "--clipboard",
+        action="store_true",
+        help="Read prompt from clipboard and write compiled result back",
+    )
     p.add_argument("--no-log", action="store_true", help="Skip SQLite logging")
     p.add_argument("-v", "--version", action="version", version=f"jarvis {__version__}")
     return p
@@ -118,7 +123,9 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     # Check if user explicitly asked for interactive, or gave no input on an interactive terminal
-    has_prompt = bool(args.prompt or args.file or (not sys.stdin.isatty()))
+    has_prompt = bool(
+        args.prompt or args.file or args.clipboard or (not sys.stdin.isatty())
+    )
     if args.interactive or args.voice or not has_prompt:
         if sys.stdin.isatty() or args.interactive or args.voice:
             from jarvis.interactive import run_interactive
@@ -132,6 +139,14 @@ def main(argv: list[str] | None = None) -> None:
 
     # Single-shot compilation mode
     chunks: list[str] = []
+    if args.clipboard:
+        from jarvis.clipboard import read_clipboard
+
+        try:
+            chunks.append(read_clipboard())
+        except OSError as err:
+            print(f"jarvis: clipboard read failed: {err}", file=sys.stderr)
+            sys.exit(2)
     if args.prompt:
         chunks.append(" ".join(args.prompt))
     if args.file:
@@ -140,7 +155,7 @@ def main(argv: list[str] | None = None) -> None:
         chunks.append(sys.stdin.read())
     raw = "\n".join(c for c in chunks if c).strip()
     if not raw:
-        print("jarvis: no input (pass text, --file, pipe stdin, or run with no args for interactive mode)", file=sys.stderr)
+        print("jarvis: no input (pass text, --file, --clipboard, pipe stdin, or run with no args for interactive mode)", file=sys.stderr)
         sys.exit(2)
 
     use_daemon = args.use_daemon or os.environ.get("JARVIS_USE_DAEMON", "").strip() in {
@@ -236,9 +251,19 @@ def main(argv: list[str] | None = None) -> None:
             stage1=stage1_text,
         )
 
-    sys.stdout.write(output)
-    if not output.endswith("\n"):
-        sys.stdout.write("\n")
+    if args.clipboard:
+        from jarvis.clipboard import write_clipboard
+
+        try:
+            write_clipboard(output)
+        except (OSError, ValueError) as err:
+            print(f"jarvis: clipboard write failed: {err}", file=sys.stderr)
+            sys.exit(2)
+        print("jarvis: compiled prompt written to clipboard", file=sys.stderr)
+    else:
+        sys.stdout.write(output)
+        if not output.endswith("\n"):
+            sys.stdout.write("\n")
 
     if args.speak:
         from jarvis.voice.tts import SpeechQueue
