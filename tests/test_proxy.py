@@ -73,3 +73,43 @@ def test_models_endpoint_lists_jarvis():
     finally:
         server.shutdown()
         thread.join(timeout=2)
+
+
+def test_jarvis_model_alias_compiles():
+    """model=jarvis (from /v1/models) maps to the default cli-agent profile."""
+    server = _free_port_server()
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        assert server.ready.wait(timeout=2)
+        body = {
+            "model": "jarvis",
+            "messages": [
+                {"role": "user", "content": "hey so fix the auth token refresh bug"},
+            ],
+        }
+        conn = HTTPConnection("127.0.0.1", server.bound_port, timeout=5)
+        conn.request(
+            "POST",
+            "/v1/chat/completions",
+            body=json.dumps(body),
+            headers={"Content-Type": "application/json"},
+        )
+        resp = conn.getresponse()
+        payload = json.loads(resp.read().decode("utf-8"))
+        conn.close()
+        assert resp.status == 200, payload
+        content = payload["choices"][0]["message"]["content"]
+        assert content
+        assert "auth" in content.lower() or "token" in content.lower()
+    finally:
+        server.shutdown()
+        thread.join(timeout=2)
+
+
+def test_cli_parser_has_proxy_flag():
+    from jarvis.cli import build_parser
+
+    parser = build_parser()
+    args = parser.parse_args(["--proxy"])
+    assert args.proxy is True

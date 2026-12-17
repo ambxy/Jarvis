@@ -55,9 +55,10 @@ jv --no-ai "fix the flaky test in auth" | clip
 jv --show-stages --no-ai "usual style for the api client please"
 
 # OpenAI-compatible local proxy (compiles prompts, returns compiled result)
-python -m jarvis.proxy
+jv --proxy
+# or: jv --proxy --proxy-port 8765 --no-ai
 # Server listens on http://127.0.0.1:8765 by default
-# POST /v1/chat/completions with {"messages": [...], "model": "cli-agent"}
+# POST /v1/chat/completions with {"messages": [...], "model": "jarvis"}
 ```
 
 ### OpenAI-Compatible Proxy
@@ -65,7 +66,8 @@ python -m jarvis.proxy
 Start the proxy server:
 
 ```bash
-python -m jarvis.proxy
+jv --proxy
+# equivalent: python -m jarvis.proxy
 ```
 
 Then send requests:

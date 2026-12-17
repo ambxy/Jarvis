@@ -106,6 +106,17 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Read prompt from clipboard and write compiled result back",
     )
+    p.add_argument(
+        "--proxy",
+        action="store_true",
+        help="Run the local OpenAI-compatible HTTP proxy (default :8765)",
+    )
+    p.add_argument(
+        "--proxy-port",
+        type=int,
+        default=8765,
+        help="Port for --proxy (default: 8765)",
+    )
     p.add_argument("--no-log", action="store_true", help="Skip SQLite logging")
     p.add_argument("-v", "--version", action="version", version=f"jarvis {__version__}")
     return p
@@ -120,6 +131,12 @@ def main(argv: list[str] | None = None) -> None:
         from jarvis.daemon import run_daemon
 
         run_daemon()
+        return
+
+    if args.proxy:
+        from jarvis.proxy import run_proxy
+
+        run_proxy(port=args.proxy_port, no_ai=args.no_ai)
         return
 
     # Check if user explicitly asked for interactive, or gave no input on an interactive terminal
