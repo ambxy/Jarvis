@@ -109,6 +109,7 @@ def compile_prompt(
                 profile=profile,
                 provider_name=provider_name,
                 model=model,
+                store=store,
             )
             provider_used = s2.provider
             formatted_masked = format_ir(s2.ir, profile)

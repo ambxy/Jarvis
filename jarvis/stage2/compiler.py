@@ -5,9 +5,13 @@ from __future__ import annotations
 import hashlib
 from collections import OrderedDict
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from jarvis.ir import CompiledIR
 from jarvis.stage2.providers import Stage2Provider, get_provider
+
+if TYPE_CHECKING:
+    from jarvis.store import MetricsStore
 
 
 class _LRU:
@@ -61,6 +65,7 @@ def run_stage2(
     provider_name: str | None = None,
     model: str | None = None,
     use_cache: bool = True,
+    store: MetricsStore | None = None,
 ) -> Stage2Result:
     backend = provider or get_provider(provider_name, model=model)
     backend_model = getattr(backend, "model", "") or ""
@@ -69,8 +74,16 @@ def run_stage2(
         hit = _CACHE.get(key)
         if hit is not None:
             return Stage2Result(ir=hit, cache_hit=True, provider=backend.name)
+        if store is not None:
+            cached_json = store.get_stage2_cache(key)
+            if cached_json is not None:
+                ir = CompiledIR.model_validate_json(cached_json)
+                _CACHE.put(key, ir)
+                return Stage2Result(ir=ir, cache_hit=True, provider=backend.name)
 
     ir = backend.compile(stage1_text)
     if use_cache:
         _CACHE.put(key, ir)
+        if store is not None:
+            store.set_stage2_cache(key, ir.model_dump_json())
     return Stage2Result(ir=ir, cache_hit=False, provider=backend.name)

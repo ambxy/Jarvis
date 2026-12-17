@@ -52,6 +52,15 @@ class MetricsStore:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS stage2_cache (
+                    key TEXT PRIMARY KEY,
+                    json TEXT NOT NULL,
+                    ts REAL NOT NULL
+                )
+                """
+            )
 
     def log_compile(self, row: dict[str, Any]) -> int:
         cols = [
@@ -99,3 +108,21 @@ class MetricsStore:
                 [values[c] for c in cols],
             )
             return int(cur.lastrowid)
+
+    def get_stage2_cache(self, key: str) -> str | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT json FROM stage2_cache WHERE key = ?",
+                (key,),
+            ).fetchone()
+            return None if row is None else str(row["json"])
+
+    def set_stage2_cache(self, key: str, json_payload: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO stage2_cache (key, json, ts) VALUES (?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET json = excluded.json, ts = excluded.ts
+                """,
+                (key, json_payload, time.time()),
+            )
